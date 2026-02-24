@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Red Team Syndicate</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --panel: rgba(16, 22, 24, 0.6);
+      --border: rgba(0, 255, 213, 0.3);
+      --text: #9fffe9;
+      --cyan: #00ffd5;
+      --green: #4dff8f;
+      --danger: #ff4d6d;
+      --muted: rgba(177, 255, 237, 0.75);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+    }
+
+    body {
+      background: radial-gradient(circle at 20% 0%, #171717 0%, var(--bg) 45%, #080808 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    .app {
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 12px;
+      box-shadow: 0 0 28px rgba(0, 255, 213, 0.08);
+      transition: box-shadow 160ms ease, border-color 160ms ease;
+    }
+
+    .app.error-flash {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 2px rgba(255, 77, 109, 0.45), 0 0 30px rgba(255, 77, 109, 0.2);
+    }
+
+    .panel {
+      border: 1px solid rgba(0, 255, 213, 0.24);
+      border-radius: 10px;
+      background: rgba(7, 12, 12, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 12px;
+    }
+
+    .header {
+      display: grid;
+      gap: 8px;
+    }
+
+    .title {
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 1rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .stat strong { color: var(--green); }
+
+    .terminal {
+      min-height: 170px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      color: var(--muted);
+      position: relative;
+      padding-right: 8px;
+    }
+
+    .terminal::after {
+      content: "▌";
+      color: var(--green);
+      margin-left: 2px;
+      animation: blink 1s steps(1, end) infinite;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      50.01%, 100% { opacity: 0; }
+    }
+
+    .label {
+      color: var(--cyan);
+      font-size: 0.78rem;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .target {
+      color: var(--green);
+      font-size: 0.94rem;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(0, 255, 213, 0.36);
+      border-radius: 9px;
+      padding: 10px;
+      background: rgba(5, 12, 11, 0.62);
+      transition: border-color 150ms ease;
+    }
+
+    .input-wrap:focus-within {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(0, 255, 213, 0.24);
+    }
+
+    #commandInput {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.95rem;
+      caret-color: var(--cyan);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.4;
+    }
+
+    @media (min-width: 700px) {
+      .app { padding: 16px; }
+      .title { font-size: 1.15rem; }
+      .stats { font-size: 0.86rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="panel header">
+      <h1 class="title">Red Team Syndicate // Daily Contracts</h1>
+      <div class="stats">
+        <div class="stat">User: <strong id="userName">Guest</strong></div>
+        <div class="stat">Rank: <strong id="rank">Script Kiddie</strong></div>
+        <div class="stat">Balance: <strong id="balance">$0</strong></div>
+      </div>
+      <div class="stats">
+        <div class="stat">Accuracy: <strong id="accuracy">100%</strong></div>
+        <div class="stat">Speed: <strong id="speed">0 cpm</strong></div>
+        <div class="stat">Completed: <strong id="completed">0</strong></div>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="terminal" id="terminal"></div>
+    </section>
+
+    <section class="panel">
+      <span class="label">TARGET CONTRACT</span>
+      <div class="target" id="target"></div>
+    </section>
+
+    <section class="panel">
+      <div class="input-wrap">
+        <span>&gt;</span>
+        <input id="commandInput" type="text" autocomplete="off" spellcheck="false" aria-label="Type exploit command" />
+      </div>
+      <p class="hint">Type exact contract. Press Enter or use Telegram Main Button to complete.</p>
+    </section>
+  </main>
+
+  <script>
+    const contracts = [
+      "hydra -l root -P wordlist.txt ssh://10.13.37.9",
+      "sqlmap -u https://corp.internal/login --risk=3 --level=5 --batch",
+      "msfconsole -q -x \"use exploit/multi/handler; set payload linux/x64/meterpreter_reverse_tcp\"",
+      "proxychains4 nmap -sV -Pn --script vuln 172.16.24.11",
+      "python3 exploit.py --target=api.gateway.local --race=32 --stealth"
+    ];
+
+    const ranks = [
+      { min: 0, label: "Script Kiddie" },
+      { min: 2, label: "Operator" },
+      { min: 4, label: "Red Teamer" },
+      { min: 7, label: "Exploit Architect" },
+      { min: 10, label: "Syndicate Ghost" }
+    ];
+
+    const dom = {
+      app: document.getElementById("app"),
+      userName: document.getElementById("userName"),
+      rank: document.getElementById("rank"),
+      balance: document.getElementById("balance"),
+      accuracy: document.getElementById("accuracy"),
+      speed: document.getElementById("speed"),
+      completed: document.getElementById("completed"),
+      terminal: document.getElementById("terminal"),
+      target: document.getElementById("target"),
+      input: document.getElementById("commandInput")
+    };
+
+    const state = {
+      index: 0,
+      balance: 0,
+      completed: 0,
+      totalTyped: 0,
+      totalCorrect: 0,
+      startedAt: 0,
+      typingTimer: null,
+      tg: null
+    };
+
+    function setupTelegram() {
+      if (!window.Telegram || !window.Telegram.WebApp) {
+        return;
+      }
+
+      state.tg = window.Telegram.WebApp;
+      state.tg.ready();
+      state.tg.expand();
+
+      const firstName = state.tg.initDataUnsafe?.user?.first_name;
+      if (firstName) dom.userName.textContent = firstName;
+
+      const mainButton = state.tg.MainButton;
+      mainButton.setText("Complete Contract");
+      mainButton.show();
+      mainButton.onClick(() => attemptCompletion());
+    }
+
+    function typewriter(lines) {
+      if (state.typingTimer) clearInterval(state.typingTimer);
+      const text = lines.join("\n");
+      dom.terminal.textContent = "";
+      let i = 0;
+      state.typingTimer = setInterval(() => {
+        dom.terminal.textContent += text[i] || "";
+        i += 1;
+        if (i >= text.length) clearInterval(state.typingTimer);
+      }, 14);
+    }
+
+    function currentContract() {
+      return contracts[state.index % contracts.length];
+    }
+
+    function updateRank() {
+      const current = ranks.slice().reverse().find((r) => state.completed >= r.min);
+      dom.rank.textContent = current ? current.label : ranks[0].label;
+    }
+
+    function updateMetrics() {
+      const accuracy = state.totalTyped > 0 ? (state.totalCorrect / state.totalTyped) * 100 : 100;
+      const minutes = state.startedAt ? (Date.now() - state.startedAt) / 60000 : 0;
+      const cpm = minutes > 0 ? Math.round(state.totalCorrect / minutes) : 0;
+
+      dom.balance.textContent = `$${state.balance}`;
+      dom.completed.textContent = String(state.completed);
+      dom.accuracy.textContent = `${Math.max(0, Math.min(100, accuracy)).toFixed(1)}%`;
+      dom.speed.textContent = `${cpm} cpm`;
+      updateRank();
+    }
+
+    function flashError() {
+      dom.app.classList.add("error-flash");
+      setTimeout(() => dom.app.classList.remove("error-flash"), 170);
+    }
+
+    function nextContract() {
+      state.index += 1;
+      dom.input.value = "";
+      dom.target.textContent = currentContract();
+      typewriter([
+        `> incoming daily contract #${state.index + 1}`,
+        "> opsec check complete",
+        "> execute exact payload"
+      ]);
+      if (state.tg?.MainButton) state.tg.MainButton.disable();
+    }
+
+    function rewardForContract(text) {
+      return Math.max(40, Math.round(text.length * 1.4));
+    }
+
+    function attemptCompletion() {
+      const target = currentContract();
+      const typed = dom.input.value;
+
+      if (typed !== target) {
+        flashError();
+        typewriter([
+          "> mismatch detected",
+          "> contract rejected",
+          "> retry exact payload"
+        ]);
+        return;
+      }
+
+      const reward = rewardForContract(target);
+      state.balance += reward;
+      state.completed += 1;
+
+      typewriter([
+        "> payload accepted",
+        `> transfer received +$${reward}`,
+        "> syndicate reputation increased"
+      ]);
+
+      if (state.tg?.HapticFeedback) {
+        state.tg.HapticFeedback.notificationOccurred("success");
+      }
+
+      if (state.tg?.MainButton) state.tg.MainButton.showProgress(false);
+
+      setTimeout(nextContract, 420);
+      updateMetrics();
+    }
+
+    function bindInput() {
+      document.addEventListener("click", () => dom.input.focus());
+      window.addEventListener("load", () => dom.input.focus());
+
+      dom.input.addEventListener("input", () => {
+        if (!state.startedAt) state.startedAt = Date.now();
+
+        const target = currentContract();
+        const typed = dom.input.value;
+        state.totalTyped += 1;
+
+        const lastChar = typed[typed.length - 1];
+        if (lastChar && lastChar === target[typed.length - 1]) {
+          state.totalCorrect += 1;
+        }
+
+        if (!target.startsWith(typed)) {
+          flashError();
+          if (state.tg?.HapticFeedback) {
+            state.tg.HapticFeedback.impactOccurred("light");
+          }
+        }
+
+        const exactMatch = typed === target;
+        if (state.tg?.MainButton) {
+          if (exactMatch) {
+            state.tg.MainButton.enable();
+          } else {
+            state.tg.MainButton.disable();
+          }
+        }
+
+        updateMetrics();
+      });
+
+      dom.input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          attemptCompletion();
+        }
+      });
+    }
+
+    function init() {
+      setupTelegram();
+      bindInput();
+      dom.target.textContent = currentContract();
+      typewriter([
+        "> red team syndicate uplink online",
+        "> retrieving daily contracts",
+        "> type payload to begin"
+      ]);
+      updateMetrics();
+    }
+
+    init();
+  </script>
+</body>
+</html>
